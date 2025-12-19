@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Supatabs Backup Fixer</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        background: #f5f5f5;
+        padding: 40px;
+      }
+      .container {
+        max-width: 520px;
+        margin: auto;
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        font-size: 20px;
+        margin-bottom: 10px;
+      }
+      p {
+        font-size: 14px;
+        color: #555;
+      }
+      input,
+      button {
+        width: 100%;
+        padding: 8px;
+        margin-top: 15px;
+      }
+      button {
+        cursor: pointer;
+      }
+      .status {
+        margin-top: 15px;
+        color: green;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Supatabs Backup Fixer</h1>
+      <p>
+        This tool fixes broken Supatabs backups by extracting the nested
+        <code>groupOrder</code> from the active workspace and placing it at the root level.
+      </p>
+
+      <input type="file" id="fileInput" accept="application/json" />
+
+      <button onclick="fixBackup()">Fix & Save Backup</button>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <script>
+      function fixBackup() {
+        const fileInput = document.getElementById('fileInput');
+        const status = document.getElementById('status');
+
+        if (!fileInput.files.length) {
+          alert('Please select a backup JSON file');
+          return;
+        }
+
+        const file = fileInput.files[0];
+        const reader = new FileReader();
+
+        reader.onload = function (e) {
+          try {
+            const backupJSON = JSON.parse(e.target.result);
+
+            if (
+              !backupJSON.workspaces ||
+              typeof backupJSON.activeWorkspace === 'undefined' ||
+              !backupJSON.workspaces[backupJSON.activeWorkspace] ||
+              !Array.isArray(backupJSON.workspaces[backupJSON.activeWorkspace].groupOrder)
+            ) {
+              throw new Error('Backup structure not recognized');
+            }
+
+            backupJSON.groupOrder =
+              backupJSON.workspaces[backupJSON.activeWorkspace].groupOrder.slice();
+
+            const reverse = confirm(
+              'Reverse group order?\n\nNote: Only needed for older versions, to order your groups correctly.'
+            );
+
+            if (reverse === true) {
+              backupJSON.groupOrder.reverse();
+            }
+
+            const fixedJson = JSON.stringify(backupJSON, null, 2);
+            const blob = new Blob([fixedJson], { type: 'application/json' });
+
+            const baseName = file.name.replace(/\.json$/i, '');
+            const newFileName = baseName + '_fixed.json';
+
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = newFileName;
+            link.click();
+
+            status.textContent = 'Backup fixed and saved as ' + newFileName;
+          } catch (err) {
+            alert('Failed to fix backup: ' + err.message);
+          }
+        };
+
+        reader.readAsText(file);
+      }
+    </script>
+  </body>
+</html>
